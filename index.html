@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Surprise For You</title>
+
+    <!-- ============================================================ -->
+    <!-- PENGATURAN (UBAH DI SINI)                                    -->
+    <!-- ============================================================ -->
+    <script>
+        window.SURPRISE_CONFIG = {
+            NAMA_1: "Thoriq",                // nama pertama (gestur bentuk L)
+            NAMA_2: "anyaa",                // nama kedua (gestur peace)
+            WA_NUMBER: "089531432845",      // nomor WhatsApp tujuan
+            SAPAAN: "hallo sayanggkuuu",     // kalimat sapaan halaman awal
+            PENUTUP: "You Are My Universe\nI Love You",
+            PESAN: "Makasih udah main bareng partikelnya. Semoga kamu suka yaa!",
+            PESAN_WA: "Sayanggg, aku udah liat semuanya! Keren banget partikelnya \u2764\ufe0f"
+        };
+    </script>
+    <!-- ============================================================ -->
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+    <!-- MediaPipe Hand Tracking -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+    <!-- Three.js Import Map -->
+    <script type="importmap">
+        {
+          "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.module.js",
+            "three/addons/controls/OrbitControls.js": "https://cdn.jsdelivr.net/npm/three@0.152.2/examples/jsm/controls/OrbitControls.js"
+          }
+        }
+    </script>
+
+    <style>
+        /* === GLOBAL STYLES & THEME === */
+        :root {
+            --blue-main: #3b82f6;
+            --blue-glow: #60a5fa;
+            --bg-dark: #0f172a;
+        }
+
+        body {
+            background-color: #020617;
+            color: white;
+            font-family: 'Quicksand', sans-serif;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: manipulation;
+        }
+
+        /* Fixed Background Gradient */
+        #main-bg {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: radial-gradient(circle at center, #1e293b 0%, #020617 100%);
+            z-index: 0; pointer-events: none;
+            transition: opacity 2s ease;
+        }
+
+        /* Page Controller */
+        .page {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 10; opacity: 0; pointer-events: none;
+            transition: opacity 1s ease-in-out; padding: 20px; text-align: center;
+        }
+        .page.active { opacity: 1; pointer-events: auto; }
+
+        /* === ANIMATIONS === */
+        @keyframes heartbeat {
+            0%, 28%, 70% { transform: scale(1); }
+            14%, 42% { transform: scale(1.1); }
+        }
+        .animate-heartbeat { animation: heartbeat 1.5s infinite; }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+
+        /* --- STICKER STYLES --- */
+        @keyframes float-sticker {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-15px) rotate(5deg); }
+        }
+        .sticker {
+            position: absolute;
+            width: 120px;
+            height: auto;
+            pointer-events: none;
+            filter: drop-shadow(0 0 10px rgba(255,255,255,0.1));
+            animation: float-sticker 4s ease-in-out infinite;
+            z-index: 5;
+            opacity: 0.85;
+        }
+        @media (max-width: 768px) {
+            .sticker { width: 90px; }
+        }
+
+        /* === COMPONENTS === */
+        #gift-button {
+            font-size: 100px; background: none; border: none; cursor: pointer;
+            animation: wobble 2s infinite ease-in-out; transition: transform 0.3s;
+            filter: drop-shadow(0 0 20px rgba(59, 130, 246, 0.6));
+            -webkit-tap-highlight-color: transparent; outline: none;
+        }
+        @keyframes wobble {
+            0%, 100% { transform: rotate(-5deg) translateY(0); }
+            50% { transform: rotate(5deg) translateY(-20px); }
+        }
+
+        /* ThreeJS Canvas */
+        #galaxy-container { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 2; opacity: 0; pointer-events: none; transition: opacity 2s ease; }
+        #galaxy-container.active { opacity: 1; pointer-events: auto; }
+
+        /* Floating Audio Control */
+        #audio-toggle {
+            position: fixed; top: 20px; right: 20px; z-index: 50;
+            width: 45px; height: 45px; border-radius: 50%;
+            background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(59, 130, 246, 0.5);
+            color: #60a5fa; display: flex; align-items: center; justify-content: center;
+            backdrop-filter: blur(5px); cursor: pointer; transition: all 0.3s ease;
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.2); opacity: 0; pointer-events: none;
+        }
+        #audio-toggle.visible { opacity: 1; pointer-events: auto; }
+        #audio-toggle:hover { background: rgba(59, 130, 246, 0.2); transform: scale(1.1); }
+
+        /* Camera UI */
+        #camera-ui {
+            position: fixed; top: 20px; left: 20px; z-index: 50;
+            width: 160px; aspect-ratio: 4/3; border-radius: 12px;
+            border: 2px solid rgba(59, 130, 246, 0.5);
+            overflow: hidden; opacity: 0; pointer-events: none;
+            transition: opacity 1s ease, border-color 0.3s;
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.3);
+            background: #000;
+        }
+        #camera-ui.active { opacity: 1; pointer-events: auto; }
+        #camera-ui.detected { border-color: #22c55e; box-shadow: 0 0 25px rgba(34, 197, 94, 0.6); }
+
+        #input_video { display: none; }
+        #output_canvas { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+
+        #gesture-label {
+            position: absolute; bottom: 0; left: 0; width: 100%;
+            background: rgba(0,0,0,0.6); color: #60a5fa;
+            font-size: 10px; font-weight: bold; text-align: center;
+            padding: 4px 0; font-family: 'Poppins', sans-serif;
+            backdrop-filter: blur(2px);
+        }
+
+        /* Guide Panel */
+        #guide-panel {
+            position: fixed; top: 150px; left: 20px; z-index: 50;
+            background: rgba(15, 23, 42, 0.25);
+            border-radius: 12px;
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            backdrop-filter: blur(4px);
+            opacity: 0; pointer-events: none; transition: all 0.4s ease;
+            width: 170px; display: flex; flex-direction: column;
+        }
+        #guide-panel.active { opacity: 1; pointer-events: auto; }
+        #guide-panel.collapsed {
+            width: 45px; height: 45px; padding: 0;
+            border-radius: 50%;
+            justify-content: center; align-items: center;
+        }
+        #guide-header {
+            display: flex; justify-content: space-between; align-items: center;
+            cursor: pointer; padding: 12px;
+            border-bottom: 1px solid rgba(59, 130, 246, 0.3);
+            transition: all 0.3s ease;
+        }
+        #guide-panel.collapsed #guide-header {
+            border-bottom: none; padding: 0;
+            width: 100%; height: 100%; justify-content: center;
+        }
+        #guide-title {
+            color: #60a5fa; font-weight: bold; font-size: 0.75rem; white-space: nowrap;
+        }
+        #guide-panel.collapsed #guide-title {
+            display: none;
+        }
+        #guide-content {
+            padding: 0 12px 12px 12px;
+            max-height: 250px; opacity: 1; overflow: hidden; transition: all 0.4s ease-in-out;
+        }
+        #guide-panel.collapsed #guide-content {
+            max-height: 0; opacity: 0; padding: 0; display: none;
+        }
+
+        .guide-item { font-size: 11px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; color: #cbd5e1; }
+        .guide-emoji { font-size: 16px; min-width: 20px; text-align: center; }
+
+        /* Photo Overlay (Foto Spesial Interaktif) */
+        #photo-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: 35; display: flex; align-items: center; justify-content: center;
+            pointer-events: none; opacity: 0; transition: opacity 0.6s ease;
+        }
+        #photo-overlay.active { opacity: 1; pointer-events: auto; }
+        #photo-overlay img {
+            max-width: 70vw; max-height: 55vh; object-fit: contain;
+            border-radius: 16px; border: 3px solid rgba(59,130,246,0.7);
+            box-shadow: 0 0 40px rgba(59,130,246,0.5), 0 0 80px rgba(59,130,246,0.2);
+            cursor: grab; touch-action: none; user-select: none; -webkit-user-drag: none;
+            animation: photo-pop 0.6s ease;
+        }
+        #photo-overlay img.dragging { cursor: grabbing; }
+        @keyframes photo-pop {
+            0% { transform: scale(0.6); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        #photo-overlay .photo-close {
+            position: absolute; top: 10px; right: 10px;
+            background: rgba(15,23,42,0.7); border: 1px solid rgba(59,130,246,0.5);
+            color: #60a5fa; width: 32px; height: 32px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
+            backdrop-filter: blur(4px); font-size: 14px; transition: all 0.3s;
+        }
+        #photo-overlay .photo-close:hover { background: rgba(239,68,68,0.3); color: #f87171; }
+
+        /* Screenshot Button */
+        #btn-screenshot {
+            position: fixed; bottom: 20px; right: 20px; z-index: 50;
+            width: 45px; height: 45px; border-radius: 50%;
+            background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(59, 130, 246, 0.5);
+            color: #60a5fa; display: flex; align-items: center; justify-content: center;
+            backdrop-filter: blur(5px); cursor: pointer; transition: all 0.3s ease;
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.2); opacity: 0; pointer-events: none;
+        }
+        #btn-screenshot.visible { opacity: 1; pointer-events: auto; }
+        #btn-screenshot:hover { background: rgba(59, 130, 246, 0.2); transform: scale(1.1); }
+
+        /* Screenshot Modal */
+        #shot-modal {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: 90; background: rgba(2,6,23,0.92); backdrop-filter: blur(6px);
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            padding: 20px; gap: 18px;
+        }
+        #shot-modal.active { display: flex; }
+        #shot-modal img {
+            max-width: 90vw; max-height: 60vh; border-radius: 12px;
+            border: 2px solid rgba(59,130,246,0.5); box-shadow: 0 0 40px rgba(59,130,246,0.3);
+            background: #000;
+        }
+        #shot-modal .shot-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+        #shot-modal .shot-btn {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 10px 20px; border-radius: 50px; font-weight: bold;
+            border: none; cursor: pointer; transition: all 0.3s; font-size: 14px;
+        }
+        .shot-btn-download { background: #3b82f6; color: white; }
+        .shot-btn-download:hover { background: #2563eb; }
+        .shot-btn-wa { background: #22c55e; color: white; }
+        .shot-btn-wa:hover { background: #16a34a; }
+        .shot-btn-close { background: rgba(148,163,184,0.15); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.3); }
+        .shot-btn-close:hover { background: rgba(148,163,184,0.3); }
+
+    </style>
+</head>
+<body>
+
+    <!-- PRELOADER SCREEN -->
+    <div id="loader" class="fixed inset-0 z-[100] bg-[#020617] flex flex-col items-center justify-center transition-opacity duration-1000">
+        <i class="fa-solid fa-heart text-5xl text-[#3b82f6] animate-heartbeat mb-6 drop-shadow-[0_0_15px_rgba(59,130,246,0.6)]"></i>
+        <h2 class="text-white font-['Poppins'] text-lg md:text-xl mb-4 tracking-wider animate-pulse">Loading Surprise...</h2>
+        <div class="w-64 h-2 bg-gray-800 rounded-full overflow-hidden border border-gray-700">
+            <div id="loader-progress" class="h-full bg-blue-500 w-0 transition-all duration-300 shadow-[0_0_10px_#3b82f6]"></div>
+        </div>
+        <p id="loader-text" class="text-blue-400 text-sm mt-3 font-bold">0%</p>
+    </div>
+
+    <!-- Backgrounds -->
+    <div id="main-bg"></div>
+
+    <!-- Audio -->
+    <audio id="bgm" loop>
+        <source src="https://birthdaysx.github.io/Musik/golden-hour.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- Floating Audio Button -->
+    <button id="audio-toggle" aria-label="Toggle Audio">
+        <i class="fa-solid fa-music"></i>
+    </button>
+
+    <!-- Floating Screenshot Button -->
+    <button id="btn-screenshot" aria-label="Screenshot" title="Screenshot">
+        <i class="fa-solid fa-camera-retro"></i>
+    </button>
+
+    <!-- Photo Overlay (Foto Spesial Interaktif) -->
+    <div id="photo-overlay">
+        <img id="photo-overlay-img" alt="Foto Spesial">
+        <button class="photo-close" id="photo-close" aria-label="Tutup Foto"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <!-- Screenshot Modal -->
+    <div id="shot-modal">
+        <img id="shot-img" alt="Hasil Screenshot">
+        <div class="shot-actions">
+            <button class="shot-btn shot-btn-download" id="shot-download"><i class="fa-solid fa-download"></i> Simpan</button>
+            <a class="shot-btn shot-btn-wa" id="shot-wa" target="_blank" style="text-decoration: none;"><i class="fa-brands fa-whatsapp"></i> Bagikan ke WA</a>
+            <button class="shot-btn shot-btn-close" id="shot-close"><i class="fa-solid fa-xmark"></i> Tutup</button>
+        </div>
+    </div>
+
+    <!-- Camera Window UI (Top Left) -->
+    <div id="camera-ui">
+        <!-- Start Camera Button -->
+        <button id="btn-start-camera" class="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/80 hover:bg-black/90 transition-colors w-full h-full cursor-pointer outline-none border-none">
+            <i class="fa-solid fa-video text-2xl text-blue-400 mb-2 animate-pulse"></i>
+            <span class="text-xs text-blue-400 font-bold font-['Poppins']">Nyalakan Kamera</span>
+        </button>
+
+        <video id="input_video"></video>
+        <canvas id="output_canvas"></canvas>
+        <div id="gesture-label">Menunggu Kamera...</div>
+    </div>
+
+    <!-- Gesture Guide UI -->
+    <div id="guide-panel" class="collapsed">
+        <div id="guide-header" onclick="toggleGuide()">
+            <span id="guide-title">Panduan Sensor</span>
+            <i id="guide-icon" class="fa-solid fa-eye text-blue-400 text-lg transition-transform duration-300"></i>
+        </div>
+        <div id="guide-content">
+            <div class="pt-2">
+                <div class="guide-item"><span class="guide-emoji">✊🏻</span> Kepal = Planet</div>
+                <div class="guide-item"><span class="guide-emoji">🤘🏻</span> Metal = Tampil Foto</div>
+                <div class="guide-item"><span class="guide-emoji">🤚🏻</span> Terbuka = Menyebar</div>
+                <div class="guide-item"><span class="guide-emoji">👆🏻</span> Bentuk L = Nama 1</div>
+                <div class="guide-item"><span class="guide-emoji">👍🏻</span> Jempol = Love</div>
+                <div class="guide-item"><span class="guide-emoji">✌🏻</span> Peace = Nama 2</div>
+                <div class="guide-item"><span class="guide-emoji">🫶🏻</span> Hati = I ♥ U</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PAGE 1: INTRO -->
+    <div id="page1" class="page active">
+        <img src="https://media.tenor.com/gRHMuWwgl7AAAAAi/peach-goma-love.gif" class="sticker top-16 left-6" style="animation-delay: 0s; width: 100px;" alt="cute sticker">
+        <img src="https://media.tenor.com/qSGlyWc8uv8AAAAi/peach-goma-kiss-peach-and-goma.gif" class="sticker bottom-24 right-6" style="animation-delay: 1s; width: 110px;" alt="cute sticker">
+        <img src="https://media.tenor.com/ieGsbU8n9J4AAAAi/peach-goma-peach-and-goma.gif" class="sticker top-20 right-8" style="animation-delay: 0.5s; width: 85px;" alt="cute sticker">
+        <img src="https://media.tenor.com/ffG8ZgTeQ74AAAAi/peach-and-goma-cute.gif" class="sticker bottom-20 left-8" style="animation-delay: 1.5s; width: 95px;" alt="cute sticker">
+
+        <h1 id="sapaan" class="text-4xl font-bold mb-4 font-['Poppins'] text-white drop-shadow-[0_0_15px_rgba(255,255,255,0.8)] z-10">Halloo Sayangkuu!</h1>
+
+        <!-- BAGIAN UPLOAD FOTO -->
+        <div class="z-10 mb-8 flex flex-col items-center">
+            <label for="upload-photo" class="bg-white/10 hover:bg-white/20 border border-blue-400 text-blue-200 py-2 px-5 rounded-full cursor-pointer transition text-sm flex items-center gap-2 backdrop-blur-md shadow-[0_0_10px_rgba(59,130,246,0.3)]">
+                <i class="fa-solid fa-camera"></i> Masukkan Foto Spesial (Opsional)
+            </label>
+            <input type="file" id="upload-photo" class="hidden" accept="image/*">
+            <p id="upload-status" class="text-xs text-green-400 mt-2 opacity-0 transition-opacity duration-300"><i class="fa-solid fa-check"></i> Foto berhasil dimuat!</p>
+        </div>
+
+        <button id="gift-button" aria-label="Buka Kado" class="z-10">🎁</button>
+        <p class="text-sm text-gray-300 mt-6 leading-relaxed animate-pulse tracking-wide z-10 text-center">
+            Klik kado untuk mulai.
+        </p>
+    </div>
+
+    <!-- PAGE 6: PARTICLE CANVAS (THREE.JS) -->
+    <div id="galaxy-container"></div>
+    <div id="page6" class="page" style="pointer-events: none; justify-content: flex-end; padding-bottom: 30px;">
+
+        <div id="galaxy-hint" class="absolute bottom-24 text-center text-blue-200 text-xs md:text-sm tracking-wide bg-[#0f172a]/70 px-6 py-3 rounded-full backdrop-blur-md border border-blue-500/30 opacity-0 transition-opacity duration-1000 shadow-[0_0_15px_rgba(59,130,246,0.2)]">
+            <i class="fa-solid fa-hand-sparkles mr-2 animate-bounce"></i> Tunjukkan gerakan tanganmu ke kamera!
+        </div>
+
+        <button id="btn-next-6" onclick="goToPage(7)" class="bg-[#0f172a]/50 border border-[#3b82f6] text-[#3b82f6] px-8 py-3 rounded-full font-bold opacity-0 transition-all duration-1000 shadow-[0_0_15px_rgba(59,130,246,0.3)] hover:bg-[#3b82f6]/20" style="pointer-events: auto; backdrop-filter: blur(5px); display: none;">Selesai -&gt;</button>
+    </div>
+
+    <!-- PAGE 7: ENDING -->
+    <div id="page7" class="page bg-black/60 backdrop-blur-md">
+        <img src="https://media.tenor.com/ieGsbU8n9J4AAAAi/peach-goma-peach-and-goma.gif" class="w-32 h-auto mb-6 drop-shadow-[0_0_15px_rgba(59,130,246,0.4)] animate-float" alt="Sticker Hug">
+        <h1 id="penutup" class="text-3xl font-bold font-['Poppins'] text-[#3b82f6] mb-4 z-10">You Are My Universe<br>I Love You</h1>
+        <p id="pesan-akhir" class="text-gray-200 mb-8 max-w-sm z-10">Makasih udah main bareng partikelnya. Semoga kamu suka yaa!</p>
+        <a id="wa-link" href="#" target="_blank" class="bg-green-500 hover:bg-green-600 text-white py-3 px-6 rounded-full font-bold shadow-[0_4px_15px_rgba(34,197,94,0.4)] transition-all flex items-center gap-2 z-10">
+            <i class="fa-brands fa-whatsapp text-xl"></i> Balas Pesan Ini
+        </a>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MAIN UI & MEDIAPIPE GESTURE LOGIC          -->
+    <!-- ========================================== -->
+    <script>
+        const CFG = window.SURPRISE_CONFIG;
+
+        document.getElementById('sapaan').innerText = CFG.SAPAAN;
+        document.getElementById('penutup').innerHTML = CFG.PENUTUP.replace(/\n/g, '<br>');
+        document.getElementById('pesan-akhir').innerText = CFG.PESAN;
+        document.getElementById('wa-link').href = 'https://wa.me/' + CFG.WA_NUMBER + '?text=' + encodeURIComponent(CFG.PESAN_WA);
+        document.getElementById('guide-title').innerText = 'Panduan Sensor';
+
+        function toggleGuide() {
+            const panel = document.getElementById('guide-panel');
+            const icon = document.getElementById('guide-icon');
+            panel.classList.toggle('collapsed');
+
+            if(panel.classList.contains('collapsed')) {
+                icon.className = 'fa-solid fa-eye text-blue-400 text-lg transition-transform duration-300';
+            } else {
+                icon.className = 'fa-solid fa-chevron-up text-blue-400 text-xs transition-transform duration-300';
+            }
+        }
+
+        // Preloader
+        let loadProgress = 0;
+        const progressEl = document.getElementById('loader-progress');
+        const textEl = document.getElementById('loader-text');
+        const loader = document.getElementById('loader');
+
+        const simLoad = setInterval(() => {
+            if (loadProgress < 90) {
+                loadProgress += Math.random() * 10;
+                if(loadProgress > 90) loadProgress = 90;
+                progressEl.style.width = loadProgress + '%';
+                textEl.innerText = Math.floor(loadProgress) + '%';
+            }
+        }, 300);
+
+        window.addEventListener('load', () => {
+            clearInterval(simLoad);
+            progressEl.style.width = '100%';
+            textEl.innerText = '100%';
+            setTimeout(() => {
+                loader.style.opacity = '0';
+                setTimeout(() => loader.style.display = 'none', 1000);
+            }, 600);
+        });
+
+        const audioBtn = document.getElementById('audio-toggle');
+        const bgm = document.getElementById('bgm');
+        let isMuted = false;
+
+        audioBtn.addEventListener('click', () => {
+            isMuted = !isMuted;
+            bgm.muted = isMuted;
+            audioBtn.innerHTML = isMuted ? '<i class="fa-solid fa-volume-xmark text-gray-400"></i>' : '<i class="fa-solid fa-music"></i>';
+            audioBtn.style.borderColor = isMuted ? 'rgba(156, 163, 175, 0.3)' : 'rgba(59, 130, 246, 0.5)';
+        });
+
+        // HANDLE IMAGE UPLOAD (Foto Spesial)
+        const uploadInput = document.getElementById('upload-photo');
+        const uploadStatus = document.getElementById('upload-status');
+
+        uploadInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if(file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const img = new Image();
+                    img.onload = function() {
+                        if(window.processUploadedImage) {
+                            window.processUploadedImage(img);
+                            window.uploadedPhotoURL = event.target.result;
+                            const overlayImg = document.getElementById('photo-overlay-img');
+                            overlayImg.src = event.target.result;
+                            resetPhotoPosition();
+                            uploadStatus.classList.remove('opacity-0');
+                            setTimeout(() => {
+                                uploadStatus.innerText = "Foto siap! Coba gestur Metal \u{1F918}\u{1F3FB} nanti.";
+                            }, 500);
+                        }
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // === FOTO SPESIAL INTERAKTIF (Drag & Close) ===
+        const photoOverlay = document.getElementById('photo-overlay');
+        const photoOverlayImg = document.getElementById('photo-overlay-img');
+        const photoClose = document.getElementById('photo-close');
+        let photoOffset = { x: 0, y: 0 };
+
+        function resetPhotoPosition() {
+            photoOffset = { x: 0, y: 0 };
+            photoOverlayImg.style.transform = 'translate(0, 0)';
+        }
+
+        function showPhotoOverlay() {
+            if (!window.uploadedPhotoURL) return;
+            photoOverlay.classList.add('active');
+        }
+
+        function hidePhotoOverlay() {
+            photoOverlay.classList.remove('active');
+        }
+
+        photoClose.addEventListener('click', (e) => {
+            e.stopPropagation();
+            hidePhotoOverlay();
+        });
+
+        let dragStart = null;
+        photoOverlayImg.addEventListener('pointerdown', (e) => {
+            dragStart = { x: e.clientX - photoOffset.x, y: e.clientY - photoOffset.y };
+            photoOverlayImg.classList.add('dragging');
+            photoOverlayImg.setPointerCapture(e.pointerId);
+        });
+        photoOverlayImg.addEventListener('pointermove', (e) => {
+            if (!dragStart) return;
+            photoOffset.x = e.clientX - dragStart.x;
+            photoOffset.y = e.clientY - dragStart.y;
+            photoOverlayImg.style.transform = `translate(${photoOffset.x}px, ${photoOffset.y}px)`;
+        });
+        photoOverlayImg.addEventListener('pointerup', () => {
+            dragStart = null;
+            photoOverlayImg.classList.remove('dragging');
+        });
+        photoOverlayImg.addEventListener('pointercancel', () => {
+            dragStart = null;
+            photoOverlayImg.classList.remove('dragging');
+        });
+
+        // === SCREENSHOT & SHARE ===
+        const shotBtn = document.getElementById('btn-screenshot');
+        const shotModal = document.getElementById('shot-modal');
+        const shotImg = document.getElementById('shot-img');
+        const shotDownload = document.getElementById('shot-download');
+        const shotWa = document.getElementById('shot-wa');
+        const shotClose = document.getElementById('shot-close');
+        let lastShotDataUrl = '';
+
+        shotBtn.addEventListener('click', () => {
+            if (window.captureGalaxyShot) {
+                lastShotDataUrl = window.captureGalaxyShot();
+                if (!lastShotDataUrl) return;
+                shotImg.src = lastShotDataUrl;
+                shotDownload.href = lastShotDataUrl;
+                shotDownload.download = 'universecam-surprise.png';
+                shotWa.href = 'https://wa.me/' + CFG.WA_NUMBER + '?text=' + encodeURIComponent(CFG.PESAN_WA + '\n\n(liat screenshot partikelnya ya!)');
+                shotModal.classList.add('active');
+            }
+        });
+
+        shotClose.addEventListener('click', () => shotModal.classList.remove('active'));
+        shotModal.addEventListener('click', (e) => { if (e.target === shotModal) shotModal.classList.remove('active'); });
+
+        // === KONFETI & AUDIO ===
+        function burstConfetti() {
+            if (typeof confetti !== 'function') return;
+            const defaults = { spread: 360, ticks: 100, gravity: 0.6, startVelocity: 25, scalar: 0.9 };
+            confetti({ ...defaults, particleCount: 100, origin: { x: 0.5, y: 0.4 }, colors: ['#3b82f6', '#60a5fa', '#ffffff', '#ff69b4', '#a855f7'] });
+            confetti({ ...defaults, particleCount: 60, angle: 60, origin: { x: 0, y: 0.7 } });
+            confetti({ ...defaults, particleCount: 60, angle: 120, origin: { x: 1, y: 0.7 } });
+        }
+
+        function playChime() {
+            try {
+                const ctx = window._audioCtx || (window._audioCtx = new (window.AudioContext || window.webkitAudioContext)());
+                if (ctx.state === 'suspended') ctx.resume();
+                const now = ctx.currentTime;
+                const freqs = [523.25, 659.25, 783.99, 1046.5];
+                freqs.forEach((f, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.value = f;
+                    gain.gain.setValueAtTime(0.0001, now + i * 0.07);
+                    gain.gain.exponentialRampToValueAtTime(0.12, now + i * 0.07 + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.07 + 0.35);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + i * 0.07);
+                    osc.stop(now + i * 0.07 + 0.4);
+                });
+            } catch(e) { console.log("Audio chime blocked:", e); }
+        }
+
+        function goToPage(pageNum) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            const targetPage = document.getElementById('page' + pageNum);
+            if (targetPage) targetPage.classList.add('active');
+            if (pageNum === 6) { document.getElementById('main-bg').style.opacity = '0'; }
+        }
+
+        document.getElementById('gift-button').addEventListener('click', () => {
+            bgm.play().catch(e => console.log("Audio play blocked"));
+            audioBtn.classList.add('visible');
+            shotBtn.classList.add('visible');
+
+            burstConfetti();
+            playChime();
+
+            goToPage(6);
+            document.getElementById('galaxy-container').classList.add('active');
+
+            setTimeout(() => { if(window.triggerGalaxyIntro) window.triggerGalaxyIntro(); }, 800);
+
+            setTimeout(() => {
+                document.getElementById('camera-ui').classList.add('active');
+                document.getElementById('guide-panel').classList.add('active');
+
+                const hint3D = document.getElementById('galaxy-hint');
+                hint3D.classList.remove('opacity-0');
+                setTimeout(() => { hint3D.classList.add('opacity-0'); }, 5000);
+            }, 3000);
+
+            setTimeout(() => {
+                const btn = document.getElementById('btn-next-6');
+                btn.style.display = 'block';
+                setTimeout(() => btn.classList.remove('opacity-0'), 50);
+            }, 18000);
+        });
+
+        // MEDIAPIPE GESTURE LOGIC
+        const videoElement = document.getElementById('input_video');
+        const canvasElement = document.getElementById('output_canvas');
+        const canvasCtx = canvasElement.getContext('2d');
+        const gestureLabel = document.getElementById('gesture-label');
+        const cameraUiBox = document.getElementById('camera-ui');
+        const btnStartCamera = document.getElementById('btn-start-camera');
+
+        function getDistance(p1, p2) {
+            return Math.sqrt(Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2));
+        }
+
+        function detectGesture(landmarks) {
+            const isThumbOpen = getDistance(landmarks[4], landmarks[9]) > getDistance(landmarks[3], landmarks[9]);
+            const isIndexOpen = landmarks[8].y < landmarks[6].y;
+            const isMiddleOpen = landmarks[12].y < landmarks[10].y;
+            const isRingOpen = landmarks[16].y < landmarks[14].y;
+            const isPinkyOpen = landmarks[20].y < landmarks[18].y;
+
+            if (isThumbOpen && !isIndexOpen && !isMiddleOpen && !isRingOpen && !isPinkyOpen) return { id: 'love', name: 'Jempol \u{1F44D}\u{1F3FB}' };
+            if (isThumbOpen && isIndexOpen && !isMiddleOpen && !isRingOpen && !isPinkyOpen) return { id: 'julian', name: 'Bentuk L \u{1F446}\u{1F3FB}' };
+            if (!isThumbOpen && isIndexOpen && isMiddleOpen && !isRingOpen && !isPinkyOpen) return { id: 'odette', name: 'Peace \u270C\u{1F3FB}' };
+            if (!isThumbOpen && !isIndexOpen && !isMiddleOpen && !isRingOpen && !isPinkyOpen) return { id: 'saturn', name: 'Kepal \u270A\u{1F3FB}' };
+            if (isIndexOpen && isMiddleOpen && isRingOpen && isPinkyOpen) return { id: 'scatter', name: 'Terbuka \u{1F91A}\u{1F3FB}' };
+            if (isIndexOpen && !isMiddleOpen && !isRingOpen && isPinkyOpen) return { id: 'photo', name: 'Metal \u{1F918}\u{1F3FB} (Foto)' };
+
+            return null;
+        }
+
+        function detectTwoHandGesture(landmarks1, landmarks2) {
+            const indexDist = getDistance(landmarks1[8], landmarks2[8]);
+            const thumbDist = getDistance(landmarks1[4], landmarks2[4]);
+            if (indexDist < 0.1 && thumbDist < 0.1) return { id: 'iloveyou', name: 'Dua Tangan \u{1FAF6}\u{1F3FB}' };
+            return null;
+        }
+
+        let stableGesture = null;
+        let gestureFrameCount = 0;
+        const requiredFrames = 3;
+
+        function onResults(results) {
+            if (canvasElement.width !== results.image.width || canvasElement.height !== results.image.height) {
+                canvasElement.width = results.image.width;
+                canvasElement.height = results.image.height;
+            }
+
+            canvasCtx.save();
+            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
+
+            let detected = null;
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                for (const landmarks of results.multiHandLandmarks) {
+                    drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS, {color: '#60a5fa', lineWidth: 2});
+                    drawLandmarks(canvasCtx, landmarks, {color: '#3b82f6', lineWidth: 1, radius: 2});
+                }
+                if (results.multiHandLandmarks.length === 2) {
+                    detected = detectTwoHandGesture(results.multiHandLandmarks[0], results.multiHandLandmarks[1]);
+                }
+                if (!detected) detected = detectGesture(results.multiHandLandmarks[0]);
+            }
+
+            if (detected) {
+                gestureLabel.innerText = `Terdeteksi: ${detected.name}`;
+                if (stableGesture && stableGesture.id === detected.id) {
+                    gestureFrameCount++;
+                    if (gestureFrameCount >= requiredFrames) {
+                        if(window.currentShape !== detected.id && window.morphToShape) {
+                            window.morphToShape(detected.id);
+                            cameraUiBox.classList.add('detected');
+                            setTimeout(() => cameraUiBox.classList.remove('detected'), 300);
+                            playChime();
+                            if (window.triggerFireworks) window.triggerFireworks(detected.id);
+                            if (detected.id === 'photo') {
+                                showPhotoOverlay();
+                            } else {
+                                hidePhotoOverlay();
+                            }
+                        }
+                    }
+                } else {
+                    stableGesture = detected;
+                    gestureFrameCount = 1;
+                }
+            } else {
+                gestureLabel.innerText = "Membaca tangan...";
+                stableGesture = null;
+                gestureFrameCount = 0;
+            }
+            canvasCtx.restore();
+        }
+
+        const hands = new Hands({locateFile: (file) => {
+            return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+        }});
+
+        hands.setOptions({
+            maxNumHands: 2, modelComplexity: 0, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5
+        });
+        hands.onResults(onResults);
+
+        const cameraMedia = new Camera(videoElement, {
+            onFrame: async () => { await hands.send({image: videoElement}); },
+            width: 320, height: 240
+        });
+
+        btnStartCamera.addEventListener('click', () => {
+            btnStartCamera.style.display = 'none';
+            gestureLabel.innerText = "Memuat Kamera...";
+            cameraMedia.start().then(() => {
+                gestureLabel.innerText = "Tunjukkan tanganmu...";
+            }).catch(err => {
+                gestureLabel.innerText = "Akses Ditolak!";
+                console.error("Gagal menyalakan kamera: ", err);
+            });
+        });
+    </script>
+
+    <!-- ========================================== -->
+    <!-- THREE.JS PARTICLES & MORPHING SCRIPT        -->
+    <!-- ========================================== -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        const CFG = window.SURPRISE_CONFIG;
+        const NAMA_1 = CFG.NAMA_1;
+        const NAMA_2 = CFG.NAMA_2;
+
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 100000);
+        camera.position.set(0, 20, 30);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        document.getElementById('galaxy-container').appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.5;
+        controls.enabled = false;
+        controls.target.set(0, 0, 0);
+        controls.enablePan = false;
+        controls.minDistance = 15;
+        controls.maxDistance = 300;
+        controls.zoomSpeed = 0.8;
+        controls.rotateSpeed = 0.6;
+        controls.update();
+
+        // BACKGROUND EFFECTS
+        function createGlowMaterial(color, size = 128, opacity = 0.55) {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = size;
+            const context = canvas.getContext('2d');
+            const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+            gradient.addColorStop(0, color); gradient.addColorStop(1, 'rgba(0,0,0,0)');
+            context.fillStyle = gradient; context.fillRect(0, 0, size, size);
+            const texture = new THREE.CanvasTexture(canvas);
+            const material = new THREE.SpriteMaterial({ map: texture, transparent: true, opacity: opacity, depthWrite: false, blending: THREE.AdditiveBlending });
+            return new THREE.Sprite(material);
+        }
+
+        const centralGlow = createGlowMaterial('rgba(255,255,255,0.8)', 156, 0.25);
+        centralGlow.scale.set(8, 8, 1);
+        scene.add(centralGlow);
+
+        for (let i = 0; i < 15; i++) {
+            const hue = 190 + Math.random() * 50;
+            const color = `hsla(${hue}, 80%, 50%, 0.4)`;
+            const nebula = createGlowMaterial(color, 256);
+            nebula.scale.set(100, 100, 1);
+            nebula.position.set((Math.random() - 0.5) * 175, (Math.random() - 0.5) * 175, (Math.random() - 0.5) * 175);
+            scene.add(nebula);
+        }
+
+        // Starfield
+        const circleCanvas = document.createElement('canvas');
+        circleCanvas.width = 32; circleCanvas.height = 32;
+        const circleCtx = circleCanvas.getContext('2d');
+        circleCtx.beginPath(); circleCtx.arc(16, 16, 16, 0, Math.PI * 2);
+        circleCtx.fillStyle = '#ffffff'; circleCtx.fill();
+        const circleTexture = new THREE.CanvasTexture(circleCanvas);
+
+        const starCount = 15000;
+        const starGeometry = new THREE.BufferGeometry();
+        const starPositions = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+            starPositions[i * 3] = (Math.random() - 0.5) * 900;
+            starPositions[i * 3 + 1] = (Math.random() - 0.5) * 900;
+            starPositions[i * 3 + 2] = (Math.random() - 0.5) * 900;
+        }
+        starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const starMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 1.0, transparent: true, opacity: 0.5, depthWrite: false, map: circleTexture, alphaTest: 0.01 });
+        const starField = new THREE.Points(starGeometry, starMaterial);
+        starField.name = 'starfield'; starField.renderOrder = -1;
+        scene.add(starField);
+
+        // Shooting Stars
+        let shootingStars = [];
+        function createShootingStar() {            const trailLength = 100;
+            const headGeometry = new THREE.SphereGeometry(1.5, 16, 16);
+            const headMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending });
+            const head = new THREE.Mesh(headGeometry, headMaterial);
+
+            const glowGeometry = new THREE.SphereGeometry(2.5, 16, 16);
+            const glowMaterial = new THREE.ShaderMaterial({
+                uniforms: { time: { value: 0 } },
+                vertexShader: `varying vec3 vNormal; void main() { vNormal = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+                fragmentShader: `varying vec3 vNormal; uniform float time; void main() { float intensity = pow(0.7 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 2.0); gl_FragColor = vec4(1.0, 1.0, 1.0, intensity * (0.8 + sin(time * 5.0) * 0.2)); }`,
+                transparent: true, blending: THREE.AdditiveBlending, side: THREE.BackSide
+            });
+            const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+            head.add(glow);
+
+            const curve = createRandomCurve();
+            const trailPoints = [];
+            for (let i = 0; i < trailLength; i++) { trailPoints.push(curve.getPoint(i / (trailLength - 1))); }
+            const trailGeometry = new THREE.BufferGeometry().setFromPoints(trailPoints);
+            const trailMaterial = new THREE.LineBasicMaterial({ color: 0x99eaff, transparent: true, opacity: 0.6, linewidth: 2 });
+            const trail = new THREE.Line(trailGeometry, trailMaterial);
+
+            const shootingStarGroup = new THREE.Group();
+            shootingStarGroup.add(head); shootingStarGroup.add(trail);
+            shootingStarGroup.userData = { curve, progress: 0, speed: 0.001 + Math.random() * 0.001, life: 0, maxLife: 300, head, trail, trailLength, trailPoints };
+            scene.add(shootingStarGroup); shootingStars.push(shootingStarGroup);
+        }
+
+        function createRandomCurve() {
+            const startPoint = new THREE.Vector3(-200 + Math.random() * 100, -100 + Math.random() * 200, -100 + Math.random() * 200);
+            const endPoint = new THREE.Vector3(600 + Math.random() * 200, startPoint.y + (-100 + Math.random() * 200), startPoint.z + (-100 + Math.random() * 200));
+            const controlPoint1 = new THREE.Vector3(startPoint.x + 200 + Math.random() * 100, startPoint.y + (-50 + Math.random() * 100), startPoint.z + (-50 + Math.random() * 100));
+            const controlPoint2 = new THREE.Vector3(endPoint.x - 200 + Math.random() * 100, endPoint.y + (-50 + Math.random() * 100), endPoint.z + (-50 + Math.random() * 100));
+            return new THREE.CubicBezierCurve3(startPoint, controlPoint1, controlPoint2, endPoint);
+        }
+
+        // === KEMBANG API (Fireworks Particles) ===
+        let fireworkParticles = [];
+        function triggerFireworks(shapeName) {
+            const palette = {
+                saturn:    [0xffb84d, 0x8fd3ff],
+                julian:    [0x3b82f6, 0x67e8f9],
+                odette:    [0xff69b4, 0xff8fc7],
+                love:      [0xff3b5c, 0xff6b81],
+                iloveyou:  [0xff2040, 0xff5c6c],
+                scatter:   [0xa855f7, 0x3b82f6],
+                photo:     [0xffffff, 0x60a5fa]
+            };
+            const colors = palette[shapeName] || palette.saturn;
+            const bursts = 5;
+            for (let b = 0; b < bursts; b++) {
+                const burstCount = 90;
+                const geo = new THREE.BufferGeometry();
+                const pos = new Float32Array(burstCount * 3);
+                const col = new Float32Array(burstCount * 3);
+                const vel = new Float32Array(burstCount * 3);
+                const life = new Float32Array(burstCount);
+                const burstColor = colors[b % colors.length];
+                const c = new THREE.Color(burstColor);
+                const origin = new THREE.Vector3(
+                    (Math.random() - 0.5) * 60,
+                    (Math.random() - 0.5) * 40 + 10,
+                    (Math.random() - 0.5) * 60
+                );
+                for (let i = 0; i < burstCount; i++) {
+                    const speed = 2 + Math.random() * 4;
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos(2 * Math.random() - 1);
+                    vel[i*3]     = speed * Math.sin(phi) * Math.cos(theta);
+                    vel[i*3+1]   = speed * Math.sin(phi) * Math.sin(theta);
+                    vel[i*3+2]   = speed * Math.cos(phi);
+                    pos[i*3]     = origin.x;
+                    pos[i*3+1]   = origin.y;
+                    pos[i*3+2]   = origin.z;
+                    col[i*3]     = c.r;
+                    col[i*3+1]   = c.g;
+                    col[i*3+2]   = c.b;
+                    life[i]      = 1.0;
+                }
+                geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+                const mat = new THREE.PointsMaterial({
+                    size: 1.8, vertexColors: true, transparent: true,
+                    blending: THREE.AdditiveBlending, depthWrite: false
+                });
+                const points = new THREE.Points(geo, mat);
+                points.position.copy(origin);
+                points.userData = { vel, life, gravity: -0.06, age: 0, maxAge: 110 };
+                scene.add(points);
+                fireworkParticles.push(points);
+            }
+            spawnShootingStarBurst();
+        }
+        window.triggerFireworks = triggerFireworks;
+
+        // === BINTANG JATUH MASSAL ===
+        function spawnShootingStarBurst() {
+            const extra = 3;
+            for (let i = 0; i < extra; i++) createShootingStar();
+        }
+
+        // ==========================================
+        // GENERATOR BENTUK PARTIKEL
+        // ==========================================
+
+        const galaxyParameters = { count: 75000, arms: 6, radius: 100, spin: 0.5, randomness: 0.2, randomnessPower: 20 };
+        window.currentShape = 'saturn';
+
+        // 1. Generate Titik Saturnus
+        function createSaturnPoints(totalPoints) {
+            const points = new Float32Array(totalPoints * 3);
+            const sphereRatio = 0.35;
+            const spherePoints = Math.floor(totalPoints * sphereRatio);
+            const ringPoints = totalPoints - spherePoints;
+            const planetRadius = 25; const ringInner = 35; const ringOuter = 75;
+
+            for(let i = 0; i < spherePoints; i++) {
+                const r = planetRadius * Math.cbrt(Math.random());
+                const theta = Math.random() * 2 * Math.PI;
+                const phi = Math.acos(2 * Math.random() - 1);
+                points[i*3] = r * Math.sin(phi) * Math.cos(theta);
+                points[i*3+1] = r * Math.cos(phi);
+                points[i*3+2] = r * Math.sin(phi) * Math.sin(theta);
+            }
+
+            for(let i = 0; i < ringPoints; i++) {
+                const idx = spherePoints + i;
+                let r = ringInner + Math.random() * (ringOuter - ringInner);
+                if (r > 50 && r < 54) r += 4;
+                const theta = Math.random() * 2 * Math.PI;
+                const y = (Math.random() - 0.5) * 1.5;
+                points[idx*3] = r * Math.cos(theta);
+                points[idx*3+1] = y;
+                points[idx*3+2] = r * Math.sin(theta);
+            }
+            return points;
+        }
+
+        // 2. Generate Titik Teks 3D
+        function createTextPoints(text, totalPoints) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1000; canvas.height = 400;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 180px "Poppins", sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+            const validPixels = [];
+            for (let y = 0; y < canvas.height; y += 3) {
+                for (let x = 0; x < canvas.width; x += 3) {
+                    const idx = (y * canvas.width + x) * 4;
+                    if (imageData[idx] > 128) {
+                        validPixels.push({ x: (x - canvas.width / 2) * 0.18, y: -(y - canvas.height / 2) * 0.18 });
+                    }
+                }
+            }
+            const points = new Float32Array(totalPoints * 3);
+            for (let i = 0; i < totalPoints; i++) {
+                const pixel = validPixels[i % validPixels.length];
+                points[i * 3] = pixel.x + (Math.random() - 0.5) * 0.6;
+                points[i * 3 + 1] = pixel.y + (Math.random() - 0.5) * 0.6;
+                points[i * 3 + 2] = (Math.random() - 0.5) * 12;
+            }
+            return points;
+        }
+
+        // 3. Generate Titik Hati 3D
+        function createHeartPoints(totalPoints) {
+            const points = new Float32Array(totalPoints * 3);
+            let count = 0;
+            while(count < totalPoints) {
+                const x = (Math.random() - 0.5) * 3;
+                const y = (Math.random() - 0.5) * 3;
+                const z = (Math.random() - 0.5) * 3;
+                const val1 = x*x + 2.25*y*y + z*z - 1;
+                const val2 = val1*val1*val1 - x*x*z*z*z - 0.1125*y*y*z*z*z;
+                if (val2 <= 0) {
+                    points[count * 3] = x * 30;
+                    points[count * 3 + 1] = z * 30 + 8;
+                    points[count * 3 + 2] = y * 30;
+                    count++;
+                }
+            }
+            return points;
+        }
+
+        // 4. Generate Titik Menyebar (Scatter)
+        function createScatterPoints(totalPoints) {
+            const points = new Float32Array(totalPoints * 3);
+            for(let i=0; i<totalPoints; i++) {
+                const radius = Math.random() * 300;
+                const theta = Math.random() * 2 * Math.PI;
+                const phi = Math.acos(2 * Math.random() - 1);
+                points[i*3] = radius * Math.sin(phi) * Math.cos(theta);
+                points[i*3+1] = radius * Math.cos(phi);
+                points[i*3+2] = radius * Math.sin(phi) * Math.sin(theta);
+            }
+            return points;
+        }
+
+        // --- SISTEM WARNA PARTIKEL ---
+        function createSaturnColors(totalPoints) {
+            const colors = new Float32Array(totalPoints * 3);
+            const spherePoints = Math.floor(totalPoints * 0.35);
+            for(let i=0; i<spherePoints; i++) {
+                colors[i*3] = 1.0; colors[i*3+1] = 0.7; colors[i*3+2] = 0.3;
+            }
+            for(let i=spherePoints; i<totalPoints; i++) {
+                colors[i*3] = 0.5; colors[i*3+1] = 0.8; colors[i*3+2] = 1.0;
+            }
+            return colors;
+        }
+
+        function createSolidColors(totalPoints, r, g, b, variance = 0.15) {
+            const colors = new Float32Array(totalPoints * 3);
+            for(let i=0; i<totalPoints; i++) {
+                colors[i*3] = Math.min(1.0, Math.max(0.0, r + (Math.random() - 0.5) * variance));
+                colors[i*3+1] = Math.min(1.0, Math.max(0.0, g + (Math.random() - 0.5) * variance));
+                colors[i*3+2] = Math.min(1.0, Math.max(0.0, b + (Math.random() - 0.5) * variance));
+            }
+            return colors;
+        }
+
+        function createScatterColors(totalPoints) {
+            const colors = new Float32Array(totalPoints * 3);
+            for(let i=0; i<totalPoints; i++) {
+                const type = Math.random();
+                if(type < 0.33) { colors[i*3] = 0.2; colors[i*3+1] = 0.6; colors[i*3+2] = 1.0; }
+                else if(type < 0.66) { colors[i*3] = 0.8; colors[i*3+1] = 0.3; colors[i*3+2] = 1.0; }
+                else { colors[i*3] = 1.0; colors[i*3+1] = 0.4; colors[i*3+2] = 0.6; }
+            }
+            return colors;
+        }
+
+        // --- SISTEM FOTO (Image to Particles) ---
+        let photoPositions = null;
+        let photoColors = null;
+
+        window.processUploadedImage = function(img) {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            const w = 300;
+            const h = Math.floor((img.height / img.width) * w);
+            canvas.width = w; canvas.height = h;
+
+            ctx.drawImage(img, 0, 0, w, h);
+            const imgData = ctx.getImageData(0, 0, w, h).data;
+
+            const count = galaxyParameters.count;
+            photoPositions = new Float32Array(count * 3);
+            photoColors = new Float32Array(count * 3);
+
+            const validPixels = [];
+            for (let y = 0; y < h; y++) {
+                for (let x = 0; x < w; x++) {
+                    const idx = (y * w + x) * 4;
+                    if (imgData[idx+3] > 0) {
+                        validPixels.push({
+                            x: x, y: y,
+                            r: imgData[idx], g: imgData[idx+1], b: imgData[idx+2]
+                        });
+                    }
+                }
+            }
+
+            for(let i = 0; i < count; i++) {
+                const p = validPixels[Math.floor(Math.random() * validPixels.length)];
+
+                const scale = 0.55;
+                const nx = (p.x - w/2) * scale + (Math.random()-0.5)*0.3;
+                const ny = -(p.y - h/2) * scale + (Math.random()-0.5)*0.3;
+                const nz = (Math.random()-0.5) * 3.0;
+
+                photoPositions[i*3] = nx;
+                photoPositions[i*3+1] = ny;
+                photoPositions[i*3+2] = nz;
+
+                photoColors[i*3] = p.r / 255.0;
+                photoColors[i*3+1] = p.g / 255.0;
+                photoColors[i*3+2] = p.b / 255.0;
+            }
+        };
+
+        const posSaturn = createSaturnPoints(galaxyParameters.count);
+        const posNama1 = createTextPoints(NAMA_1, galaxyParameters.count);
+        const posNama2 = createTextPoints(NAMA_2, galaxyParameters.count);
+        const posILoveYou = createTextPoints("I \u2665 YOU", galaxyParameters.count);
+        const posLove   = createHeartPoints(galaxyParameters.count);
+        const posScatter = createScatterPoints(galaxyParameters.count);
+
+        // GENERATE ARRAY WARNA
+        const colorSaturn = createSaturnColors(galaxyParameters.count);
+        const colorNama1 = createSolidColors(galaxyParameters.count, 0.2, 0.8, 1.0); // Cyan (Biru Muda)
+        const colorNama2 = createSolidColors(galaxyParameters.count, 1.0, 0.4, 0.8); // Pink (Merah Muda)
+        const colorILoveYou = createSolidColors(galaxyParameters.count, 1.0, 0.2, 0.3); // Merah Cerah
+        const colorLove   = createSolidColors(galaxyParameters.count, 1.0, 0.1, 0.2); // Merah Hati
+        const colorScatter = createScatterColors(galaxyParameters.count);
+
+        // INIT GEOMETRY & SHADER
+        const galaxyGeometry = new THREE.BufferGeometry();
+        galaxyGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(posSaturn), 3));
+        galaxyGeometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colorSaturn), 3));
+
+        const galaxyMaterial = new THREE.ShaderMaterial({
+            uniforms: {
+                uTime: { value: 0.0 },
+                uSize: { value: 50.0 * renderer.getPixelRatio() }
+            },
+            vertexShader: `
+                uniform float uSize;
+                uniform float uTime;
+                attribute vec3 color;
+                varying vec3 vColor;
+
+                void main() {
+                    vColor = color;
+                    vec4 modelPosition = modelMatrix * vec4(position, 1.0);
+                    vec4 viewPosition = viewMatrix * modelPosition;
+                    gl_Position = projectionMatrix * viewPosition;
+                    gl_PointSize = uSize / -viewPosition.z;
+                }
+            `,
+            fragmentShader: `
+                varying vec3 vColor;
+                void main() {
+                    float dist = length(gl_PointCoord - vec2(0.5));
+                    if (dist > 0.5) discard;
+                    gl_FragColor = vec4(vColor, 1.0);
+                }
+            `,
+            blending: THREE.AdditiveBlending, depthWrite: false, transparent: true
+        });
+
+        const galaxy = new THREE.Points(galaxyGeometry, galaxyMaterial);
+        scene.add(galaxy);
+
+        // STATE MORPHING
+        let morphState = {
+            progress: 1.0,
+            isMorphing: false,
+            source: new Float32Array(galaxyParameters.count * 3),
+            target: new Float32Array(galaxyParameters.count * 3),
+            sourceColor: new Float32Array(galaxyParameters.count * 3),
+            targetColor: new Float32Array(galaxyParameters.count * 3)
+        };
+
+        window.morphToShape = function(shapeName) {
+            window.currentShape = shapeName;
+
+            let targetArrayPos;
+            let targetArrayColor;
+
+            if(shapeName === 'saturn') { targetArrayPos = posSaturn; targetArrayColor = colorSaturn; }
+            else if(shapeName === 'julian') { targetArrayPos = posNama1; targetArrayColor = colorNama1; }
+            else if(shapeName === 'love') { targetArrayPos = posLove; targetArrayColor = colorLove; }
+            else if(shapeName === 'odette') { targetArrayPos = posNama2; targetArrayColor = colorNama2; }
+            else if(shapeName === 'iloveyou') { targetArrayPos = posILoveYou; targetArrayColor = colorILoveYou; }
+            else if(shapeName === 'scatter') { targetArrayPos = posScatter; targetArrayColor = colorScatter; }
+            else if(shapeName === 'photo') {
+                if(photoPositions && photoColors) {
+                    targetArrayPos = photoPositions;
+                    targetArrayColor = photoColors;
+                } else {
+                    targetArrayPos = posLove;
+                    targetArrayColor = colorLove;
+                }
+            }
+
+            morphState.source.set(galaxyGeometry.attributes.position.array);
+            morphState.sourceColor.set(galaxyGeometry.attributes.color.array);
+
+            morphState.target.set(targetArrayPos);
+            morphState.targetColor.set(targetArrayColor);
+
+            morphState.progress = 0.0;
+            morphState.isMorphing = true;
+        };
+
+        function startCameraAnimation() {
+            const startPos = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+            const midPos1 = { x: startPos.x, y: 0, z: startPos.z };
+            const midPos2 = { x: startPos.x, y: 0, z: 160 };
+            const endPos = { x: -40, y: 100, z: 100 };
+            const duration1 = 0.2, duration2 = 0.55, duration3 = 0.4; let progress = 0;
+
+            function animatePath() {
+                progress += 0.0025; let newPos;
+                if (progress < duration1) {
+                    let t = progress / duration1; newPos = { x: startPos.x + (midPos1.x - startPos.x) * t, y: startPos.y + (midPos1.y - startPos.y) * t, z: startPos.z + (midPos1.z - startPos.z) * t };
+                } else if (progress < duration1 + duration2) {
+                    let t = (progress - duration1) / duration2; newPos = { x: midPos1.x + (midPos2.x - midPos1.x) * t, y: midPos1.y + (midPos2.y - midPos1.y) * t, z: midPos1.z + (midPos2.z - midPos1.z) * t };
+                } else if (progress < duration1 + duration2 + duration3) {
+                    let t = (progress - duration1 - duration2) / duration3; let easedT = 0.5 - 0.5 * Math.cos(Math.PI * t);
+                    newPos = { x: midPos2.x + (endPos.x - midPos2.x) * easedT, y: midPos2.y + (endPos.y - midPos2.y) * easedT, z: midPos2.z + (endPos.z - midPos2.z) * easedT };
+                } else {
+                    camera.position.set(endPos.x, endPos.y, endPos.z); camera.lookAt(0, 0, 0); controls.target.set(0, 0, 0); controls.update(); controls.enabled = true; return;
+                }
+                camera.position.set(newPos.x, newPos.y, newPos.z); camera.lookAt(0, 0, 0); requestAnimationFrame(animatePath);
+            }
+            controls.enabled = false; animatePath();
+        }
+
+        let fadeOpacity = 0.1, fadeInProgress = false, introStarted = false;
+        window.triggerGalaxyIntro = function() { introStarted = true; fadeInProgress = true; startCameraAnimation(); };
+
+        let currentTiltX = 0; let currentTiltZ = 0; let currentRotationY = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = performance.now() * 0.001;
+            controls.update();
+
+            let targetTiltX = 0; let targetTiltZ = 0;
+            if (window.currentShape === 'saturn') {
+                targetTiltX = Math.PI / 8; targetTiltZ = Math.PI / 16; currentRotationY -= 0.012;
+            } else if (window.currentShape === 'photo') {
+                targetTiltX = 0; targetTiltZ = 0;
+                const nearest2PI = Math.round(currentRotationY / (Math.PI * 2)) * (Math.PI * 2);
+                currentRotationY += (nearest2PI - currentRotationY) * 0.05;
+            } else {
+                targetTiltX = 0; targetTiltZ = 0;
+                const nearest2PI = Math.round(currentRotationY / (Math.PI * 2)) * (Math.PI * 2);
+                currentRotationY += (nearest2PI - currentRotationY) * 0.05;
+            }
+
+            currentTiltX += (targetTiltX - currentTiltX) * 0.05;
+            currentTiltZ += (targetTiltZ - currentTiltZ) * 0.05;
+            galaxy.rotation.x = currentTiltX; galaxy.rotation.z = currentTiltZ; galaxy.rotation.y = currentRotationY;
+
+            if (morphState.isMorphing) {
+                morphState.progress += 0.06;
+
+                if (morphState.progress >= 1.0) {
+                    morphState.progress = 1.0;
+                    morphState.isMorphing = false;
+                }
+
+                const p = morphState.progress; const ease = 1 - Math.pow(1 - p, 3);
+
+                const curPosArray = galaxyGeometry.attributes.position.array;
+                const curColorArray = galaxyGeometry.attributes.color.array;
+                const srcPos = morphState.source;
+                const tarPos = morphState.target;
+                const srcCol = morphState.sourceColor;
+                const tarCol = morphState.targetColor;
+
+                for (let i = 0, len = curPosArray.length; i < len; i++) {
+                    curPosArray[i] = srcPos[i] + (tarPos[i] - srcPos[i]) * ease;
+                    curColorArray[i] = srcCol[i] + (tarCol[i] - srcCol[i]) * ease;
+                }
+
+                galaxyGeometry.attributes.position.needsUpdate = true;
+                galaxyGeometry.attributes.color.needsUpdate = true;
+            }
+
+            for (let i = shootingStars.length - 1; i >= 0; i--) {
+                const star = shootingStars[i]; star.userData.life++; let opacity = 1.0;
+                if (star.userData.life < 30) opacity = star.userData.life / 30; else if (star.userData.life > star.userData.maxLife - 30) opacity = (star.userData.maxLife - star.userData.life) / 30;
+                star.userData.progress += star.userData.speed;
+                if (star.userData.progress > 1) { scene.remove(star); shootingStars.splice(i, 1); continue; }
+                const currentPos = star.userData.curve.getPoint(star.userData.progress); star.position.copy(currentPos);
+                star.userData.head.material.opacity = opacity; star.userData.head.children[0].material.uniforms.time.value = time;
+                const trail = star.userData.trail; const trailPoints = star.userData.trailPoints;
+                trailPoints[0].copy(currentPos);
+                for (let j = 1; j < star.userData.trailLength; j++) trailPoints[j].copy(star.userData.curve.getPoint(Math.max(0, star.userData.progress - j * 0.01)));
+                trail.geometry.setFromPoints(trailPoints); trail.material.opacity = opacity * 0.7;
+            }
+            if (shootingStars.length < 3 && Math.random() < 0.02) createShootingStar();
+
+            // Update partikel kembang api
+            for (let i = fireworkParticles.length - 1; i >= 0; i--) {
+                const fp = fireworkParticles[i];
+                const ud = fp.userData;
+                ud.age++;
+                if (ud.age >= ud.maxAge) {
+                    scene.remove(fp);
+                    fp.geometry.dispose();
+                    fp.material.dispose();
+                    fireworkParticles.splice(i, 1);
+                    continue;
+                }
+                const posArr = fp.geometry.attributes.position.array;
+                for (let j = 0; j < posArr.length; j += 3) {
+                    ud.vel[j+1] += ud.gravity;
+                    posArr[j]   += ud.vel[j];
+                    posArr[j+1] += ud.vel[j+1];
+                    posArr[j+2] += ud.vel[j+2];
+                    ud.life[j/3] -= 0.008;
+                }
+                fp.geometry.attributes.position.needsUpdate = true;
+                fp.material.opacity = Math.max(0, ud.life[0] * (1 - ud.age / ud.maxAge) * 2);
+            }
+
+            if (fadeInProgress && fadeOpacity < 1) fadeOpacity += 0.025;
+            if (!introStarted) fadeOpacity = 0.1;
+            if (galaxy.material && galaxy.material.opacity !== undefined) { galaxy.material.transparent = true; galaxy.material.opacity = fadeOpacity; }
+            if (centralGlow && centralGlow.material) centralGlow.material.opacity = 0.25 * fadeOpacity;
+            scene.traverse(obj => { if (obj.isSprite && obj !== centralGlow) { obj.material.opacity = 0.4 * fadeOpacity; } });
+            if (starField && starField.material) starField.material.opacity = 0.5 * fadeOpacity;
+
+            galaxyMaterial.uniforms.uTime.value = time;
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            if (galaxyMaterial) galaxyMaterial.uniforms.uSize.value = 50.0 * renderer.getPixelRatio();
+        });
+
+        // === SCREENSHOT ===
+        window.captureGalaxyShot = function() {
+            try {
+                const hadBackground = scene.background;
+                scene.background = new THREE.Color(0x020617);
+                renderer.setClearColor(0x020617, 1);
+                renderer.render(scene, camera);
+                const dataUrl = renderer.domElement.toDataURL('image/png');
+                scene.background = hadBackground;
+                renderer.setClearColor(0x020617, 0);
+                return dataUrl;
+            } catch(e) {
+                console.error("Screenshot gagal:", e);
+                return null;
+            }
+        };
+
+        createShootingStar();
+        animate();
+    </script>
+</body>
+</html>
